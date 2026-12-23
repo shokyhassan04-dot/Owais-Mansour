@@ -2,7 +2,6 @@
       "use strict";
 
       const CONFIG = {
-        coverProxy: true,
         siteTitle: "د. أويس منصور",
         // different wording on purpose, so the two sections do not repeat each other or the nav labels
         aboutHeadings: {
@@ -1583,24 +1582,12 @@
           img.removeAttribute("data-src");
         }
       }
-      function coverProxyUrl(file, width) {
-        var abs = location.origin + "/" + String(file || "").replace(/^\/+/, "");
-        return "https://wsrv.nl/?url=" + encodeURIComponent(abs) +
-               "&w=" + width + "&output=webp&q=75&we";
-      }
-      function isCoverProxyAllowed() {
-        var origin = (typeof location !== "undefined" && location.origin) || "";
-        if (!origin || origin === "null") return false;
-        if (/localhost|127\.0\.0\.1|usercontent\.goog/i.test(origin)) return false;
-        return true;
-      }
       function coverImg(file, alt, opts) {
         const o = opts || {};
         const clean = String(file || "").trim().replace(/^\/+/, "");
-        const widths = Array.isArray(o.widths) && o.widths.length ? o.widths : [360, 720];
-        const useProxy = Boolean(CONFIG.coverProxy && isCoverProxyAllowed() && clean);
-        const srcset = useProxy
-          ? widths.map((w) => coverProxyUrl(clean, w) + " " + w + "w").join(", ")
+        const localMatch = clean.match(/^assets\/aistudio\/([^/?#]+)\.(?:png|jpe?g|webp)$/i);
+        const srcset = localMatch
+          ? `assets/aistudio/opt/${localMatch[1]}-360.webp 360w, assets/aistudio/opt/${localMatch[1]}-720.webp 720w`
           : "";
         const cls = o.className ? ` class="${escHtml(o.className)}"` : "";
         const srcsetAttr = srcset ? ` srcset="${escHtml(srcset)}"` : "";
@@ -3054,7 +3041,8 @@
               sizes: "(max-width: 640px) 46vw, 240px",
               width: 360,
               height: 360,
-              loading: "lazy",
+              loading: index < 4 ? "eager" : "lazy",
+              fetchpriority: index === 0 ? "high" : "",
               bookIndex: index
             })
           : `<div class="book3d">
@@ -3808,7 +3796,6 @@
         const mockupHtml = coverSrc
           ? coverImg(coverSrc, book.title, {
               className: "book-detail-photo",
-              widths: [720, 1080],
               sizes: "(max-width: 640px) 90vw, 480px",
               width: 480,
               height: 480,
