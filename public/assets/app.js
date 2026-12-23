@@ -2859,7 +2859,7 @@
                   <h3 class="exp-cf-title">${escText(cardTitle)}</h3>
                   <div class="exp-cf-footer">
                     ${lessonLabel ? `<span class="exp-cf-badge">${escHtml(lessonLabel)}</span>` : ""}
-                    <span class="exp-cf-cta">ابدأ السلسلة <span aria-hidden="true">‹</span></span>
+                    <span class="exp-cf-cta">ابدأ السلسلة <span aria-hidden="true">${ICONS.chevronStart}</span></span>
                   </div>
                 </div>
               </div>
@@ -3175,7 +3175,7 @@
                         <p class="field__error" id="cf-name-err" aria-live="polite"></p>
                       </div>
                       <div class="field">
-                        <label class="form-label" for="cf-mobile">الجوال</label>
+                        <label class="form-label" for="cf-mobile">رقم الهاتف</label>
                         <input class="form-control" id="cf-mobile" name="mobile" type="tel" autocomplete="tel" dir="ltr" placeholder="01xxxxxxxxx" aria-describedby="cf-mobile-err" required>
                         <p class="field__error" id="cf-mobile-err" aria-live="polite"></p>
                       </div>
@@ -3574,6 +3574,15 @@
                 ${renderSectionHeader("أسئلة وأجوبة", "الأسئلة والنقاشات")}
                 <div class="qa-grid">
                   ${DATA.questions.map((q, i) => renderQaBubbleCard(q, i)).join("")}
+                </div>
+                <div class="exp-cf-controls qa-cf-controls" data-qa-controls>
+                  <button type="button" class="exp-cf-nav" data-qa-prev aria-label="السؤال السابق">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+                  </button>
+                  <div class="exp-cf-dots" data-qa-dots></div>
+                  <button type="button" class="exp-cf-nav" data-qa-next aria-label="السؤال التالي">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+                  </button>
                 </div>
                 ${renderSectionCta("عرض كل الأسئلة", "#/questions")}
               </div>
@@ -5223,21 +5232,22 @@
       }
 
       function renderBlogList(_catParam, pageParam) {
-        const state = getArticlesListState(pageParam);
+        const parsedPage = Math.max(1, Number.parseInt(pageParam, 10) || 1);
         const breadcrumbs = [{ label: "الرئيسية", route: "#/" }, { label: "المقالات" }];
+        const gridHtml = DATA.articles.length
+          ? `<div class="article-vgrid" data-two-row-grid data-grid-kind="books">${DATA.articles.map((article, i) => renderArticleVCard(article, i, false)).join("")}</div>`
+          : `<p class="articles-empty">لا توجد مقالات في هذا التصنيف بعد</p>`;
         return {
           title: "المقالات",
           breadcrumbs,
           html: `
             ${renderInnerHero("المقالات", "", breadcrumbs)}
-            <section class="section ornament" data-articles-archive>
+            <section class="section ornament" data-two-row-archive data-base-route="/blog">
               <div class="container">
                 <div class="articles-region" data-articles-region tabindex="-1" role="region" aria-label="قائمة المقالات">
-                  ${renderArticlesGridHtml(state, false)}
+                  ${gridHtml}
                 </div>
-                <div data-articles-pagination-wrap>
-                  ${renderArticlesPaginationSection(state)}
-                </div>
+                <div class="pagination-wrap" data-two-row-pagination data-pagination-label="ترقيم صفحات المقالات" data-initial-page="${parsedPage}" hidden></div>
               </div>
             </section>
             ${renderBelalBanner()}
@@ -5850,7 +5860,7 @@
           const dy = e.changedTouches[0].clientY - touchStartY;
           touchStartX = null;
           touchStartY = null;
-          if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return;
+          if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
           const count = dotsWrap.children.length;
           if (count <= 1) return;
           const { visibleCards } = getMetrics();
@@ -6094,7 +6104,7 @@
         const dy = t.clientY - touchStartY;
         touchStartX = null;
         touchStartY = null;
-        if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return;
+        if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
         if (dx > 0) goTo(active + 1);
         else goTo(active - 1);
         syncAutoplay();
@@ -6352,7 +6362,7 @@ function renderExplanationShowcase() {
           <h3 class="exp-cf-title">${escText(it.title)}</h3>
           ${(it.badge || !it.placeholder) ? `<div class="exp-cf-footer">
             ${it.badge ? `<span class="exp-cf-badge">${escHtml(it.badge)}</span>` : ""}
-            ${!it.placeholder ? `<span class="exp-cf-cta">ابدأ السلسلة <span aria-hidden="true">‹</span></span>` : ""}
+            ${!it.placeholder ? `<span class="exp-cf-cta">ابدأ السلسلة <span aria-hidden="true">${ICONS.chevronStart}</span></span>` : ""}
           </div>` : ""}
         </div>
       </div>
@@ -6643,7 +6653,9 @@ function initExplanationShowcase(root) {
     };
     const onPointerMove = (e) => {
       if (dragStartX === null || (pointerId !== null && e.pointerId !== pointerId)) return;
-      if (Math.abs(e.clientX - dragStartX) > 10) didDrag = true;
+      const adx = Math.abs(e.clientX - dragStartX);
+      const ady = Math.abs(e.clientY - dragStartY);
+      if (adx >= 8 && adx >= ady * 1.5) didDrag = true;
     };
     const onPointerUp = (e) => {
       if (dragStartX === null) return;
@@ -6653,7 +6665,7 @@ function initExplanationShowcase(root) {
       dragStartY = null;
       pointerId = null;
       stage.classList.remove("is-dragging");
-      if (Math.abs(dx) >= 40 && Math.abs(dx) >= Math.abs(dy)) {
+      if (Math.abs(dx) >= 40 && Math.abs(dx) >= Math.abs(dy) * 1.5) {
         didDrag = true;
         enqueueStep(dx > 0 ? 1 : -1);
         window.setTimeout(() => { didDrag = false; }, 60);
@@ -6726,7 +6738,82 @@ function initExplanationShowcase(root) {
     });
   });
 }
-function initCarousels(root) {
+function initQaHomeCarousel(root) {
+        if (!root || !root.querySelectorAll) return;
+        const reduced = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+        root.querySelectorAll("[data-qa-controls]").forEach((controls) => {
+          const grid = controls.previousElementSibling;
+          if (!grid || !grid.classList.contains("qa-grid")) return;
+          const cards = Array.from(grid.querySelectorAll(":scope > .qa-bubble"));
+          const dotsWrap = controls.querySelector("[data-qa-dots]");
+          const prevBtn = controls.querySelector("[data-qa-prev]");
+          const nextBtn = controls.querySelector("[data-qa-next]");
+          if (!dotsWrap || cards.length <= 3) {
+            controls.hidden = true;
+            return;
+          }
+          const perPage = 3;
+          const pageCount = Math.max(1, Math.ceil(cards.length / perPage));
+          let activePage = 0;
+          dotsWrap.innerHTML = Array.from({ length: pageCount }, (_, i) =>
+            `<button type="button" class="exp-cf-dot${i === 0 ? " is-active" : ""}" data-qa-dot="${i}" aria-label="صفحة ${i + 1} من ${pageCount}" aria-pressed="${i === 0 ? "true" : "false"}"></button>`
+          ).join("");
+          const dots = Array.from(dotsWrap.querySelectorAll("[data-qa-dot]"));
+          const setActive = (idx) => {
+            activePage = ((idx % pageCount) + pageCount) % pageCount;
+            dots.forEach((d, i) => {
+              const on = i === activePage;
+              d.classList.toggle("is-active", on);
+              d.setAttribute("aria-pressed", on ? "true" : "false");
+            });
+          };
+          const goToPage = (idx) => {
+            const targetPage = ((idx % pageCount) + pageCount) % pageCount;
+            const targetCard = cards[targetPage * perPage];
+            setActive(targetPage);
+            if (!targetCard) return;
+            const delta = targetCard.getBoundingClientRect().right - grid.getBoundingClientRect().right;
+            grid.scrollBy({ left: delta, behavior: reduced ? "auto" : "smooth" });
+          };
+          const onPrev = () => goToPage(activePage - 1);
+          const onNext = () => goToPage(activePage + 1);
+          const onDot = (e) => {
+            const btn = e.target.closest("[data-qa-dot]");
+            if (!btn) return;
+            goToPage(Number(btn.getAttribute("data-qa-dot")) || 0);
+          };
+          let rafId = null;
+          const onScroll = () => {
+            if (rafId !== null) return;
+            rafId = requestAnimationFrame(() => {
+              rafId = null;
+              if (window.innerWidth < 1024) return;
+              const gRight = grid.getBoundingClientRect().right;
+              let bestPage = 0;
+              let bestDist = Infinity;
+              for (let p = 0; p < pageCount; p++) {
+                const c = cards[p * perPage];
+                if (!c) continue;
+                const dist = Math.abs(c.getBoundingClientRect().right - gRight);
+                if (dist < bestDist) { bestDist = dist; bestPage = p; }
+              }
+              setActive(bestPage);
+            });
+          };
+          if (prevBtn) prevBtn.addEventListener("click", onPrev);
+          if (nextBtn) nextBtn.addEventListener("click", onNext);
+          dotsWrap.addEventListener("click", onDot);
+          grid.addEventListener("scroll", onScroll, { passive: true });
+          activeCarouselCleanups.push(() => {
+            if (prevBtn) prevBtn.removeEventListener("click", onPrev);
+            if (nextBtn) nextBtn.removeEventListener("click", onNext);
+            dotsWrap.removeEventListener("click", onDot);
+            grid.removeEventListener("scroll", onScroll);
+            if (rafId !== null) cancelAnimationFrame(rafId);
+          });
+        });
+      }
+      function initCarousels(root) {
         activeCarouselCleanups.forEach((fn) => fn());
         activeCarouselCleanups = [];
         root.querySelectorAll("[data-carousel]").forEach((wrap) => {
@@ -6734,6 +6821,7 @@ function initCarousels(root) {
             startDelay: Number(wrap.getAttribute("data-start-delay")) || 0
           });
         });
+        initQaHomeCarousel(root);
         initAboutWall(root);
         const lazyInitTargets = [
           { el: root.querySelector("[data-khutba-cf]"), fn: () => initKhutbaCoverflow(root) },
@@ -6906,8 +6994,8 @@ function initCarousels(root) {
 
       function getTwoRowGridCols(kind) {
         const w = window.innerWidth || 1280;
-        if (kind === "series") return w <= 639 ? 1 : w <= 1023 ? 2 : 4;
-        if (kind === "qa") return w <= 639 ? 1 : w <= 1023 ? 2 : 3;
+        if (kind === "series") return w <= 639 ? 2 : w <= 1023 ? 2 : 4;
+        if (kind === "qa") return w <= 639 ? 2 : w <= 1023 ? 2 : 3;
         return w <= 639 ? 2 : w <= 1023 ? 3 : 4;
       }
 
@@ -7086,7 +7174,7 @@ function initCarousels(root) {
               }
               if (input === mobileInput) {
                 const cleaned = val.replace(/[\s-]/g, "");
-                return setError(input, "cf-mobile-err", /^\+?\d{8,15}$/.test(cleaned) ? "" : "رقم الجوال غير صحيح");
+                return setError(input, "cf-mobile-err", /^\+?\d{8,15}$/.test(cleaned) ? "" : "رقم الهاتف غير صحيح");
               }
               if (input === msgInput) {
                 return setError(input, "cf-message-err", val.length >= 10 ? "" : "الرسالة قصيرة جدًا");
@@ -7305,10 +7393,8 @@ function initCarousels(root) {
                 spanHeight += topItems[i].getBoundingClientRect().height;
               }
             }
-            if (spanHeight > 0) {
-              scroller.style.maxHeight = `${Math.ceil(spanHeight)}px`;
-            }
-            updateFades();
+            scroller.style.maxHeight = "";
+            wrap.classList.remove("has-top-fade", "has-bottom-fade");
           }
 
           function onScroll() {
@@ -7372,6 +7458,32 @@ function initCarousels(root) {
       function initHeroDescSync() {}
 
       let postPaintToken = 0;
+      function runScrollDiagnostics() {
+        try {
+          const q1 = /(?:^|[?&])check=1(?:&|$)/.test(location.search || "");
+          const q2 = /(?:^|[?&])check=1(?:&|$)/.test((location.hash || "").split("?")[1] || "");
+          if (!q1 && !q2) return;
+          const found = [];
+          document.querySelectorAll("*").forEach((el) => {
+            if (el === document.documentElement || el === document.body || el.tagName === "TEXTAREA") return;
+            if (el.closest(".drawer-panel, .search-results, .exp-modal-backdrop")) return;
+            const cs = getComputedStyle(el);
+            if ((cs.overflowY === "auto" || cs.overflowY === "scroll") && el.scrollHeight > el.clientHeight + 1) {
+              found.push({
+                tag: el.tagName.toLowerCase(),
+                className: typeof el.className === "string" ? el.className : "",
+                width: Math.round(el.clientWidth),
+                height: Math.round(el.clientHeight),
+                scrollHeight: el.scrollHeight,
+                clientHeight: el.clientHeight,
+                overflowY: cs.overflowY
+              });
+            }
+          });
+          if (found.length) console.table(found);
+          else console.info("لا توجد حاويات تمرير داخلية");
+        } catch {}
+      }
       function runDeferredAppLayout(token, app) {
         if (token !== postPaintToken || !app) return;
         initCarousels(app);
@@ -7379,6 +7491,7 @@ function initCarousels(root) {
         if (scrollControlsInitialized) {
           scheduleRefreshScrollMax();
         }
+        runScrollDiagnostics();
       }
 
       function renderRoute() {
