@@ -1,0 +1,66 @@
+name: Optimize images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'assets/**/*.png'
+      - 'assets/**/*.jpg'
+      - 'assets/**/*.jpeg'
+      - 'assets/**/*.webp'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  optimize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install sharp
+        run: npm install --no-save sharp
+
+      - name: Create WebP versions (360 and 720 wide)
+        run: |
+          cat > optimize.cjs <<'JS'
+          const sharp = require('sharp');
+          const fs = require('fs');
+          const path = require('path');
+          const root = 'assets/aistudio';
+          const widths = [360, 720];
+          (async () => {
+            const files = fs.readdirSync(root).filter(f => /\.(png|jpe?g|webp)$/i.test(f));
+            const out = path.join(root, 'opt');
+            fs.mkdirSync(out, { recursive: true });
+            for (const f of files) {
+              const name = path.parse(f).name;
+              const src = path.join(root, f);
+              const meta = await sharp(src).metadata();
+              for (const w of widths) {
+                if (meta.width <= w * 1.05) continue;
+                const target = path.join(out, `${name}-${w}.webp`);
+                if (fs.existsSync(target)) continue;
+                await sharp(src)
+                  .resize({ width: w, withoutEnlargement: true })
+                  .webp({ quality: 75 })
+                  .toFile(target);
+                console.log('created', target);
+              }
+            }
+          })().catch(e => { console.error(e); process.exit(1); });
+          JS
+          node optimize.cjs
+          rm optimize.cjs
+
+      - name: Commit the new files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/aistudio/opt
+          git diff --cached --quiet || (git commit -m "chore: add optimized WebP images" && git push)
