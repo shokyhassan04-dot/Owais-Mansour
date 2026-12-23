@@ -319,7 +319,8 @@
           : `src="${escHtml(primary)}"`;
         const chainAttr = rest.length ? ` data-fallback-chain="${escHtml(JSON.stringify(rest))}"` : "";
         const fbAttr = rest.length ? ` data-fallback-src="${escHtml(rest[0])}"` : "";
-        return `<img${clsAttr} ${srcAttr} alt="${escHtml(o.alt || "")}" width="${escHtml(String(w))}" height="${escHtml(String(h))}" loading="${loading}" decoding="async" referrerpolicy="no-referrer"${styleAttr}${chainAttr}${fbAttr}>`;
+        const fpAttr = o.fetchpriority ? ` fetchpriority="${escHtml(o.fetchpriority)}"` : "";
+        return `<img${clsAttr} ${srcAttr} alt="${escHtml(o.alt || "")}" width="${escHtml(String(w))}" height="${escHtml(String(h))}" loading="${loading}"${fpAttr} decoding="async" referrerpolicy="no-referrer"${styleAttr}${chainAttr}${fbAttr}>`;
       }
 
       const khutbaPlaceholderExcerpt = "الحمد لله رب العالمين، والصلاة والسلام على نبينا محمد وعلى آله وصحبه أجمعين. نتناول في خطبة هذا اليوم موضوعًا مهمًّا من موضوعات حياتنا، ونسأل الله أن ينفعنا بما نسمع...";
@@ -2712,9 +2713,14 @@
             </div>`;
       }
 
-      function renderInnerHero(title, desc, breadcrumbs, titleImg) {
+      function renderInnerHero(title, desc, breadcrumbs, titleImg, titleImgOpts) {
+        const ti = titleImgOpts || {};
+        const srcsetAttr = ti.srcset ? ` srcset="${escHtml(ti.srcset)}"` : "";
+        const sizesAttr = ti.sizes ? ` sizes="${escHtml(ti.sizes)}"` : "";
+        const loadingAttr = ti.loading ? ` loading="${escHtml(ti.loading)}"` : "";
+        const coverFbAttr = ti.coverFallback ? ` data-cover-img="1"` : "";
         const headingInner = titleImg
-          ? `<img class="inner-hero-title-img" src="${escHtml(titleImg)}" width="1000" height="250" alt="${escHtml(title)}" decoding="async">`
+          ? `<img class="inner-hero-title-img" src="${escHtml(titleImg)}"${srcsetAttr}${sizesAttr} width="1000" height="250" alt="${escHtml(title)}"${loadingAttr} decoding="async"${coverFbAttr}>`
           : escText(title);
         return `
           <section class="inner-hero has-pattern">
@@ -3621,7 +3627,12 @@
           title: "عن الدكتور",
           breadcrumbs,
           html: `
-            ${renderInnerHero("عن الدكتور", "", breadcrumbs, "/assets/aistudio/owais-about-title-v2-for-dark-bg_e4cb2d6d.webp")}
+            ${renderInnerHero("عن الدكتور", "", breadcrumbs, "/assets/aistudio/owais-about-title-v2-for-dark-bg_e4cb2d6d.webp", {
+              srcset: "assets/aistudio/opt/owais-about-title-v2-for-dark-bg_e4cb2d6d-360.webp 360w, assets/aistudio/opt/owais-about-title-v2-for-dark-bg_e4cb2d6d-720.webp 720w, assets/aistudio/owais-about-title-v2-for-dark-bg_e4cb2d6d.webp 1000w",
+              sizes: "(max-width: 640px) 90vw, 490px",
+              loading: "eager",
+              coverFallback: true
+            })}
             <section class="section about-intro-section ornament">
               <div class="container">
                 <div class="about-intro-inner">
@@ -3642,7 +3653,15 @@
                       <div class="about-portrait-wrap">
                         <div class="about-portrait-ring r-leaf" aria-hidden="true"></div>
                         <div class="about-portrait-frame r-leaf">
-                          ${renderMediaImg(CONFIG.images.aboutPortrait, demoArt(901, "arch"), "د. أويس منصور")}
+                          ${renderYouTubeThumbImg({
+                            source: CONFIG.images.aboutPortrait || demoArt(901, "arch"),
+                            fallback: demoArt(901, "arch"),
+                            alt: "د. أويس منصور",
+                            width: 480,
+                            height: 270,
+                            loading: "eager",
+                            fetchpriority: "high"
+                          })}
                         </div>
                         <span class="about-portrait-badge" aria-hidden="true">${ICONS.crescent}</span>
                       </div>
@@ -6178,22 +6197,36 @@ function renderAboutWall() {
       const t = k && (k.thumb || k.fallbackThumb);
       if (t && !seen.has(t)) {
         seen.add(t);
-        pool.push(safeLocal(t));
+        const ytId = typeof extractYouTubeThumbId === "function" ? extractYouTubeThumbId(t) : "";
+        if (ytId) {
+          pool.push({
+            src: `https://i.ytimg.com/vi_webp/${encodeURIComponent(ytId)}/mqdefault.webp`,
+            fb: `https://i.ytimg.com/vi/${encodeURIComponent(ytId)}/mqdefault.jpg`
+          });
+        } else {
+          pool.push({ src: safeLocal(t), fb: "" });
+        }
       }
     });
   }
-  if (!pool.length) pool.push(sheikhSrc);
+  if (!pool.length) pool.push({ src: sheikhSrc, fb: "" });
   while (pool.length < 8) {
     pool.push(pool[pool.length % Math.max(1, seen.size || 1)]);
   }
-  const makeTile = (src, isFocal) => isFocal
-    ? `<div class="about-wall-tile about-wall-tile--focal"><img src="${escHtml(src)}" alt="" width="448" height="252" loading="lazy" decoding="async" fetchpriority="low"></div>`
-    : `<div class="about-wall-tile"><img src="${escHtml(src)}" alt="" width="320" height="180" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer"></div>`;
-  const rowConfigs = [
+  const makeTile = (item, isFocal) => {
+    if (isFocal) {
+      return `<div class="about-wall-tile about-wall-tile--focal"><img src="${escHtml(item)}" alt="" width="448" height="252" loading="lazy" decoding="async" fetchpriority="low"></div>`;
+    }
+    const fbAttr = item.fb ? ` data-wall-fb="${escHtml(item.fb)}"` : "";
+    return `<div class="about-wall-tile"><img src="${escHtml(item.src)}"${fbAttr} alt="" width="320" height="180" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer"></div>`;
+  };
+  const isNarrow = typeof window !== "undefined" && (window.matchMedia ? window.matchMedia("(max-width: 639px)").matches : window.innerWidth < 640);
+  const allRows = [
     { cls: "about-wall-row--1", offset: 0, focalAt: -1 },
     { cls: "about-wall-row--2", offset: 3, focalAt: 4 },
     { cls: "about-wall-row--3", offset: 6, focalAt: -1 }
   ];
+  const rowConfigs = isNarrow ? allRows.slice(0, 2) : allRows;
   const rowsHtml = rowConfigs.map((rc) => {
     const count = 8;
     const tiles = [];
@@ -6213,6 +6246,22 @@ function initAboutWall(root) {
   if (!root || !root.querySelectorAll) return;
   const reduced = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   root.querySelectorAll("[data-about-wall]").forEach((wall) => {
+    wall.querySelectorAll("img[data-wall-fb]").forEach((img) => {
+      if (img.dataset.wallFbBound) return;
+      img.dataset.wallFbBound = "1";
+      const fb = img.getAttribute("data-wall-fb");
+      const swapOnce = () => {
+        if (img.dataset.wallFbDone || !fb) return;
+        img.dataset.wallFbDone = "1";
+        img.removeAttribute("data-wall-fb");
+        img.src = fb;
+      };
+      if (img.complete && img.naturalWidth === 0) {
+        swapOnce();
+        return;
+      }
+      img.addEventListener("error", swapOnce, { once: true });
+    });
     const section = wall.closest(".about-quote-band") || wall;
     if (reduced) {
       section.classList.remove("is-running");
