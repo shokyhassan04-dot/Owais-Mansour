@@ -3616,10 +3616,7 @@
           breadcrumbs,
           html: `
             ${renderInnerHero("عن الدكتور", "", breadcrumbs, "/assets/aistudio/owais-about-title-v2-for-dark-bg_e4cb2d6d.webp", {
-              srcset: "assets/aistudio/opt/owais-about-title-v2-for-dark-bg_e4cb2d6d-360.webp 360w, assets/aistudio/opt/owais-about-title-v2-for-dark-bg_e4cb2d6d-720.webp 720w, assets/aistudio/owais-about-title-v2-for-dark-bg_e4cb2d6d.webp 1000w",
-              sizes: "(max-width: 640px) 90vw, 490px",
-              loading: "eager",
-              coverFallback: true
+              loading: "eager"
             })}
             <section class="section about-intro-section ornament">
               <div class="container">
