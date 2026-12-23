@@ -1599,6 +1599,30 @@
         const idxAttr = o.bookIndex !== undefined && o.bookIndex !== null ? ` data-book-index="${escHtml(String(o.bookIndex))}"` : "";
         return `<img${cls} src="${escHtml(clean)}"${srcsetAttr}${sizesAttr} alt="${escHtml(alt || "")}"${wAttr}${hAttr} decoding="async" loading="${loading}"${fpAttr}${idxAttr} data-cover-img="1">`;
       }
+      function expImg(file, alt, opts) {
+        const o = opts || {};
+        const raw = String(file || "").trim();
+        const localMatch = raw.replace(/^\/+/, "").match(/^assets\/aistudio\/([^/?#]+)\.(?:png|jpe?g|webp)$/i);
+        const cls = o.className ? ` class="${escHtml(o.className)}"` : "";
+        const w = String(o.width || 480);
+        const h = String(o.height || 270);
+        const loading = o.loading === "eager" ? "eager" : "lazy";
+        const fpAttr = o.fetchpriority ? ` fetchpriority="${escHtml(o.fetchpriority)}"` : (loading === "lazy" ? ' fetchpriority="low"' : "");
+        const styleAttr = o.style ? ` style="${escHtml(o.style)}"` : "";
+        if (localMatch) {
+          const srcset = `assets/aistudio/opt/${localMatch[1]}-360.webp 360w, assets/aistudio/opt/${localMatch[1]}-720.webp 720w`;
+          const sizes = o.sizes || "(max-width: 640px) 90vw, 330px";
+          return `<img${cls} src="${escHtml(raw)}" srcset="${escHtml(srcset)}" sizes="${escHtml(sizes)}" alt="${escHtml(alt || "")}" width="${escHtml(w)}" height="${escHtml(h)}" decoding="async" loading="${loading}"${fpAttr}${styleAttr} data-cover-img="1">`;
+        }
+        const ytId = extractYouTubeVideoId(raw);
+        if (ytId) {
+          const enc = encodeURIComponent(ytId);
+          const webpSrc = `https://i.ytimg.com/vi_webp/${enc}/mqdefault.webp`;
+          const jpgFb = `https://i.ytimg.com/vi/${enc}/mqdefault.jpg`;
+          return `<img${cls} src="${escHtml(webpSrc)}" data-yt-once-fb="${escHtml(jpgFb)}" alt="${escHtml(alt || "")}" width="${escHtml(w)}" height="${escHtml(h)}" decoding="async" loading="${loading}"${fpAttr}${styleAttr} referrerpolicy="no-referrer">`;
+        }
+        return `<img${cls} src="${escHtml(raw)}" alt="${escHtml(alt || "")}" width="${escHtml(w)}" height="${escHtml(h)}" decoding="async" loading="${loading}"${fpAttr}${styleAttr}>`;
+      }
       function bindCoverFallbacks(root) {
         if (!root || !root.querySelectorAll) return;
         const applyFallback = (img) => {
@@ -1617,6 +1641,22 @@
             return;
           }
           img.addEventListener("error", () => applyFallback(img), { once: true });
+        });
+        root.querySelectorAll("img[data-yt-once-fb]").forEach((img) => {
+          if (img.dataset.ytOnceBound) return;
+          img.dataset.ytOnceBound = "1";
+          const swapYtOnce = () => {
+            if (img.dataset.ytOnceDone) return;
+            img.dataset.ytOnceDone = "1";
+            const fb = img.getAttribute("data-yt-once-fb");
+            img.removeAttribute("data-yt-once-fb");
+            if (fb) img.src = fb;
+          };
+          if (img.complete && img.naturalWidth === 0) {
+            swapYtOnce();
+            return;
+          }
+          img.addEventListener("error", swapYtOnce, { once: true });
         });
       }
       function observeLazyImages(root) {
@@ -1781,12 +1821,13 @@
         observeLazyImages(root);
       }
 
-      function renderVideoHTML(videoId, title, extraClass, seed, showYoutubeLink, useMqThumb, customPoster, isShort) {
+      function renderVideoHTML(videoId, title, extraClass, seed, showYoutubeLink, useMqThumb, customPoster, isShort, useExpImg) {
         const cls = extraClass ? `video-box ${extraClass}` : "video-box";
         const safeTitle = escHtml(title || "فيديو");
         const posterFallback = demoArt(seed || 1, "video");
         const rawPosterSrc = customPoster || (videoId ? getYouTubeThumbUrl(videoId) : posterFallback);
-        const posterImgHtml = renderYouTubeThumbImg({
+        const posterStyle = isShort ? "object-fit:contain;object-position:center;background:#3E2A1E;" : "";
+        const posterImgHtml = useExpImg ? expImg(rawPosterSrc, title || "فيديو", { width: 480, height: 270, loading: "lazy", fetchpriority: "low", style: posterStyle }) : renderYouTubeThumbImg({
           source: rawPosterSrc,
           fallback: posterFallback,
           alt: title || "فيديو",
@@ -1794,7 +1835,7 @@
           height: 270,
           loading: "lazy",
           useDataSrc: !customPoster,
-          style: isShort ? "object-fit:contain;object-position:center;background:#3E2A1E;" : ""
+          style: posterStyle
         });
         const demoPill = videoId
           ? ""
@@ -2091,7 +2132,7 @@
         const arrowSvg = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>`;
         return `
           <a href="${escHtml(it.route)}" class="search-result-item${staggerClass}"${staggerStyle} role="option" id="search-opt-${rowIdx}" aria-selected="false" data-search-row data-search-link>
-            <div class="search-result-thumb">${renderMediaImg(toYouTubeMqThumb(it.thumb), it.fallbackThumb, it.title)}</div>
+            <div class="search-result-thumb">${it.filterKey === "explanations" ? expImg(it.thumb || it.fallbackThumb, it.title, { width: 480, height: 270, loading: "lazy", fetchpriority: "low" }) : renderMediaImg(toYouTubeMqThumb(it.thumb), it.fallbackThumb, it.title)}</div>
             <div class="search-result-body">
               <div class="search-result-title clamp clamp-2">${highlightMatchedTitle(it.title, tokens)}</div>
               ${metaHtml}
@@ -2837,15 +2878,14 @@
           ? showcaseMeta.fit
           : (book.fit === "vertical" || book.fit === "landscape" ? book.fit : "landscape");
         const cardThumb = (showcaseMeta && showcaseMeta.thumb) || book.thumb || safeLocal(fallback);
-        const seriesImgHtml = renderYouTubeThumbImg({
-          source: cardThumb,
-          fallback: safeLocal(fallback),
-          alt: cardTitle,
+        const seriesLoading = index < 4 ? "eager" : "lazy";
+        const seriesFp = index === 0 ? "high" : (index < 4 ? "" : "low");
+        const seriesImgHtml = expImg(cardThumb, cardTitle, {
           className: `exp-cf-img exp-cf-img--${fit} media-cover`,
           width: 480,
           height: 270,
-          loading: "lazy",
-          ladder: ["maxresdefault", "hqdefault"]
+          loading: seriesLoading,
+          fetchpriority: seriesFp
         });
 
         return `
@@ -3782,7 +3822,7 @@
           <article class="${cls}"${styleAttr} data-card-route="${escHtml(route)}">
             <div class="lesson-card-media">
               <div class="lesson-card-media-frame">
-                ${renderYouTubeThumbImg({ source: media.thumb || resolvedFallback, fallback: resolvedFallback, alt: media.isShort ? (media.title || "") : "", width: 480, height: 270, loading: "lazy", style: media.isShort ? "object-fit:contain;object-position:center;background:#3E2A1E;transform:none;" : "" })}
+                ${(opts && opts.useExpImg) ? expImg(media.thumb || resolvedFallback, media.isShort ? (media.title || "") : "", { width: 480, height: 270, loading: "lazy", fetchpriority: "low", style: media.isShort ? "object-fit:contain;object-position:center;background:#3E2A1E;transform:none;" : "" }) : renderYouTubeThumbImg({ source: media.thumb || resolvedFallback, fallback: resolvedFallback, alt: media.isShort ? (media.title || "") : "", width: 480, height: 270, loading: "lazy", style: media.isShort ? "object-fit:contain;object-position:center;background:#3E2A1E;transform:none;" : "" })}
               </div>
               <span class="lesson-card-play" aria-hidden="true">${ICONS.playSolid}</span>
             </div>
@@ -3963,10 +4003,11 @@
           asideAriaLabel = "",
           prevItem = null,
           nextItem = null,
-          baseRoute = ""
+          baseRoute = "",
+          useExpImg = false
         } = opts;
 
-        const renderAsideRows = () => asideItems.slice(0, 3).map((it, i) => renderLessonCard(it, i, { noReveal: true })).join("");
+        const renderAsideRows = () => asideItems.slice(0, 3).map((it, i) => renderLessonCard(it, i, { noReveal: true, useExpImg })).join("");
 
         const asideListHtml = asideItems.length >= 5
           ? `<div class="toc-scroll-wrap" data-toc-wrap>
@@ -4128,7 +4169,7 @@
             <div class="lesson-vcard-media">
               <div class="lesson-vcard-media-frame">
                 <div class="lesson-vcard-img-wrap media-cover-wrap">
-                  ${renderYouTubeThumbImg({ source: toYouTubeMqThumb(video.thumb) || resolvedFallback, fallback: resolvedFallback, alt: video.title, className: "media-cover", width: 480, height: 270, loading: "lazy" })}
+                  ${expImg(video.thumb || resolvedFallback, video.title, { className: "media-cover", width: 480, height: 270, loading: index === 0 ? "eager" : "lazy", fetchpriority: index === 0 ? "high" : "low" })}
                 </div>
                 <span class="lesson-vcard-play" aria-hidden="true">${ICONS.playSolid}</span>
                 ${durationText ? `<span class="lesson-vcard-duration"><span class="clock-icon" aria-hidden="true">${ICONS.clock}</span><span>${escHtml(durationText)}</span></span>` : ""}
@@ -4215,8 +4256,9 @@
               { label: "المدة", value: durationText },
               { label: "القسم", value: "شروحات الكتب" }
             ],
-            mediaHtml: `<div class="detail-media-box">${renderMediaImg(video.thumb, demoArt(video.seed || 1, "arch"), video.title)}</div>`,
-            primaryMediaHtml: renderVideoHTML(video.video, video.title, "reveal", video.seed, false),
+            useExpImg: true,
+            mediaHtml: `<div class="detail-media-box">${expImg(video.thumb || demoArt(video.seed || 1, "arch"), video.title, { width: 480, height: 270, loading: "eager", fetchpriority: "high" })}</div>`,
+            primaryMediaHtml: renderVideoHTML(video.video, video.title, "reveal", video.seed, false, false, "", false, true),
             textTitle: "نص الشرح",
             paragraphs: video.text,
             asideTitle: "دروس أخرى",
