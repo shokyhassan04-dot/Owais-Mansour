@@ -3500,7 +3500,7 @@
                     const route = `#/khutab/${k.id}`;
                     const fallbackSrc = k.fallbackThumb || demoArt(k.seed || (101 + i), "wide");
                     return `
-                      <article class="khutba-cf-card${i === 0 ? " is-active" : ""}" data-khutba-cf-slide="${i}" role="group" aria-label="الخطبة ${i + 1} من ${DATA.khutab.length}"${i === 0 ? "" : " inert"}>
+                      <div class="khutba-cf-card${i === 0 ? " is-active" : ""}" data-khutba-cf-slide="${i}" role="group" aria-roledescription="slide" aria-label="الخطبة ${i + 1} من ${DATA.khutab.length}" aria-hidden="${i === 0 ? "false" : "true"}"${i === 0 ? "" : " inert"}>
                         <div class="khutba-cf-media">
                           <a href="${route}" class="khutba-cf-thumb" aria-label="شاهد الخطبة: ${escHtml(k.title)}"${i === 0 ? "" : " tabindex=\"-1\""}>
                             ${renderYouTubeThumbImg({ source: k.thumb || fallbackSrc, fallback: fallbackSrc, alt: k.title, className: "media-cover", width: 480, height: 270, loading: "lazy" })}
@@ -3517,7 +3517,7 @@
                             <a href="${route}" class="khutba-cf-btn"${i === 0 ? "" : " tabindex=\"-1\""}><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>شاهد الخطبة</span></a>
                           </div>
                         </div>
-                      </article>`;
+                      </div>`;
                   }).join("")}
                 </div>
                 <div class="container">
@@ -5998,9 +5998,11 @@
         if (isAct) {
           slide.removeAttribute("inert");
           slide.inert = false;
+          slide.setAttribute("aria-hidden", "false");
         } else {
           slide.setAttribute("inert", "");
           slide.inert = true;
+          slide.setAttribute("aria-hidden", "true");
         }
         slide.querySelectorAll("a, button").forEach((el) => {
           if (isAct) el.removeAttribute("tabindex");
@@ -6308,7 +6310,7 @@ function renderExplanationShowcase() {
       ladder: ["maxresdefault", "hqdefault"]
     });
     return `
-    <article class="exp-cf-card${it.placeholder ? " is-placeholder" : ""}${i === 0 ? " is-active" : ""}" data-exp-slide="${i}" data-exp-id="${escHtml(String(it.id))}" data-exp-route="${escHtml(it.route)}" data-exp-title="${escHtml(it.title)}" data-exp-badge="${escHtml(it.badge)}" data-exp-desc="${escHtml(it.desc)}" data-exp-thumb="${escHtml(it.thumb)}" data-exp-fallback="${escHtml(it.fallback)}" data-exp-fallback-2="${escHtml(it.fallback2 || "")}" data-exp-fit="${escHtml(it.fit || "landscape")}" data-exp-placeholder="${it.placeholder ? "1" : "0"}" role="group" tabindex="${i === 0 ? "0" : "-1"}" aria-label="السلسلة ${i + 1} من ${items.length}: ${escHtml(it.title)}"${i === 0 ? "" : " inert"}>
+    <div class="exp-cf-card${it.placeholder ? " is-placeholder" : ""}${i === 0 ? " is-active" : ""}" data-exp-slide="${i}" data-exp-id="${escHtml(String(it.id))}" data-exp-route="${escHtml(it.route)}" data-exp-title="${escHtml(it.title)}" data-exp-badge="${escHtml(it.badge)}" data-exp-desc="${escHtml(it.desc)}" data-exp-thumb="${escHtml(it.thumb)}" data-exp-fallback="${escHtml(it.fallback)}" data-exp-fallback-2="${escHtml(it.fallback2 || "")}" data-exp-fit="${escHtml(it.fit || "landscape")}" data-exp-placeholder="${it.placeholder ? "1" : "0"}" role="group" aria-roledescription="slide" tabindex="${i === 0 ? "0" : "-1"}" aria-label="السلسلة ${i + 1} من ${items.length}: ${escHtml(it.title)}"${i === 0 ? "" : " inert"}>
       <div class="exp-cf-card-inner">
         <div class="exp-cf-media">
           ${cardImgHtml}
@@ -6322,7 +6324,7 @@ function renderExplanationShowcase() {
         </div>
       </div>
       <span class="exp-cf-shadow" aria-hidden="true"></span>
-    </article>`;
+    </div>`;
   }).join("");
   const dotsHtml = items.map((_, i) => `<button type="button" class="exp-cf-dot${i === 0 ? " is-active" : ""}" data-exp-dot="${i}" aria-label="الانتقال إلى السلسلة ${i + 1}"${i === 0 ? " aria-current=\"true\"" : ""}></button>`).join("");
   return `<div class="exp-cf" data-exp-cf role="region" aria-roledescription="carousel" aria-label="شروحات الكتب" tabindex="0">
